@@ -78,6 +78,12 @@ node dist/index.js
 
 ## 五、运维要点
 
+- **数据持久化**：插件数据在容器 named volume `bot-data`（挂到 /app/data），
+  重建/升级容器不丢。备份：
+  ```bash
+  docker run --rm -v w1ndys-bot-official_bot-data:/data -v $PWD:/backup alpine \
+    tar czf /backup/bot-data-backup.tar.gz -C /data .
+  ```
 - **崩溃自愈**：SDK 内置断线重连 + Resume；Docker `restart: unless-stopped` /
   systemd `Restart=always` 兜底进程级崩溃。
 - **日志**：框架会打印插件加载、事件与命令错误；`docker compose logs` /

@@ -13,15 +13,23 @@ src/
 ├── index.ts              # 入口：装配框架 → 加载插件 → 启动
 ├── core/                 # 框架核心（一般不用动）
 │   ├── plugin.ts         # Plugin / PluginContext / CommandDef 类型
-│   └── commands.ts       # 命令注册表：解析、权限、自动帮助
+│   ├── commands.ts       # 命令注册表：解析、权限、自动帮助
+│   └── storage.ts        # JsonStore：零依赖 JSON 文件存储
 ├── qqbot-ext/            # 内置扩展层：SDK 未封装的官方接口
 │   ├── events.ts         # 对齐官方文档的完整事件类型
 │   └── group-manage.ts   # 禁言/解禁、入群审批、群状态
 └── plugins/              # 插件目录（你的业务都写这里）
     ├── index.ts          # 插件列表：增删改 = 这里增删改一行
-    ├── group-manage.ts   # 禁言/解禁命令插件
-    ├── welcome.ts        # 新人欢迎插件（rawEvent 示例）
-    └── echo.ts           # 回显插件（默认禁用，示例）
+    ├── group-manage.ts   # 禁言/解禁命令插件（单文件，简单功能）
+    ├── welcome.ts        # 新人欢迎插件（单文件，事件订阅）
+    ├── echo.ts           # 回显插件（默认禁用，示例）
+    └── points/           # 积分插件（目录式，复杂功能 + SQLite）
+        ├── index.ts      #   装配入口：开库 → Repository → Service → 命令
+        ├── commands.ts   #   命令层：参数解析、消息回复
+        ├── service.ts    #   业务层：规则逻辑（不含 SQL）
+        ├── repository.ts #   数据访问层：SQL 全部收口在这里
+        ├── db.ts         #   数据库连接 + 版本化迁移
+        └── types.ts      #   数据结构
 ```
 
 ## 快速开始
@@ -44,6 +52,53 @@ npm run build && npm run start   # 生产：编译到 dist/ 后用 node 运行
 
 1. 群聊设置 → 机器人管理 → 你的机器人：消息范围设为 **获取群内全部消息**，开启 **主动发言**
 2. 把机器人**设为群管理员**（禁言/入群审批的前提）
+
+## 插件目录规范
+
+- **简单功能**（几个命令/一个事件）：单文件插件，如 `group-manage.ts`、`welcome.ts`
+- **复杂功能**（需要持久化/多模块）：目录式插件，如 `points/`，模块职责：
+
+| 文件 | 职责 | 规则 |
+| --- | --- | --- |
+| `index.ts` | 装配入口 | 只做组装：开库 → Repository → Service → 注册命令 |
+| `commands.ts` | 命令层 | 解析参数、回复消息；业务全部委托给 Service |
+| `service.ts` | 业务层 | 规则逻辑（冷却、计算），不含 SQL、不碰消息 |
+| `repository.ts` | 数据访问层 | 所有 SQL 收口在这里，业务层不写 SQL |
+| `db.ts` | 连接与迁移 | 建表、版本化迁移（加字段 = 版本 +1 + 一个 if） |
+| `types.ts` | 类型 | 数据结构与表结构一一对应 |
+
+新增插件三步：新建目录 → 在 `src/plugins/index.ts` import 并加入数组 → 重启。
+
+## 数据持久化
+
+框架提供两层存储，按需选择：
+
+### 1. `ctx.storage`（内置，零依赖，开箱即用）
+
+每个插件自动获得独立数据目录 `data/<插件名>/` 和 JSON 存储：
+
+```ts
+// 适合：开关、配置、冷却时间、计数等小数据
+ctx.storage.set("config", { welcomeText: "欢迎新同学" });
+const config = ctx.storage.get("config", { welcomeText: "默认值" });
+```
+
+内存缓存 + 防抖落盘 + 原子写入，进程退出自动保存，无需任何依赖。
+
+### 2. SQLite（复杂数据，见 `src/plugins/points` 完整示例）
+
+需要关系查询、排行榜、大量记录时用 SQLite——使用 **Node 内置的
+`node:sqlite`**（Node ≥ 22.5，零原生依赖，跨平台开箱即用）：
+
+```ts
+import { DatabaseSync } from "node:sqlite";
+const db = new DatabaseSync(`${ctx.dataDir}/xxx.db`);
+db.prepare("INSERT INTO t VALUES (?)").run(1);
+```
+
+- 数据文件落在插件自己的 `ctx.dataDir`，互不干扰，`data/` 已在 .gitignore
+- 迁移模式见 `points/db.ts`：版本号存 meta 表，加字段 = 版本 +1 + 追加 if
+- 需要 MySQL/Redis 等外部库：插件里自己装驱动即可，框架不绑定任何数据库
 
 ## 三分钟写一个插件
 

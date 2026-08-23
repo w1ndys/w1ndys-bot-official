@@ -4,9 +4,12 @@
 // 插件式设计：业务功能全部在 src/plugins/，框架在 src/core/，
 // SDK 未封装的官方接口在 src/qqbot-ext/ 统一补充。
 
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { QQBot, messageFilter } from "@tencent-connect/qqbot-nodejs";
 import { CommandRegistry } from "./core/commands.js";
 import type { PluginContext } from "./core/plugin.js";
+import { JsonStore } from "./core/storage.js";
 import { plugins } from "./plugins/index.js";
 import type { GroupMessageFull } from "./qqbot-ext/events.js";
 
@@ -39,12 +42,14 @@ bot.on("error", (err) => console.error("[qqbot] error:", err));
 // ---- 框架装配 ----
 const registry = new CommandRegistry();
 const rawHandlers = new Map<string, Array<(data: unknown) => void | Promise<void>>>();
+const dataRoot = process.env.DATA_DIR ?? join(process.cwd(), "data");
 
-const ctx: PluginContext = {
+const baseCtx = {
   bot,
   logger: console,
-  registerCommand: (def) => registry.register(def),
-  onRawEvent: (type, handler) => {
+  registerCommand: (def: Parameters<PluginContext["registerCommand"]>[0]) =>
+    registry.register(def),
+  onRawEvent: (type: string, handler: (data: unknown) => void | Promise<void>) => {
     const list = rawHandlers.get(type) ?? [];
     list.push(handler);
     rawHandlers.set(type, list);
@@ -62,9 +67,12 @@ registry.register({
   },
 });
 
-// 加载插件
+// 加载插件：每个插件获得独立的数据目录 + JSON 存储，互不干扰
 const loaded: string[] = [];
 for (const plugin of plugins) {
+  const dataDir = join(dataRoot, plugin.name);
+  mkdirSync(dataDir, { recursive: true });
+  const ctx: PluginContext = { ...baseCtx, dataDir, storage: new JsonStore(dataDir) };
   await plugin.setup(ctx);
   loaded.push(plugin.name);
 }

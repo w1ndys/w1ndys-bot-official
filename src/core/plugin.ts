@@ -3,6 +3,7 @@
 
 import type { QQBot } from "@tencent-connect/qqbot-nodejs";
 import type { GroupMessageFull, GroupUserFull } from "../qqbot-ext/events.js";
+import type { JsonStore } from "./storage.js";
 
 /** 命令执行上下文。 */
 export interface CommandContext {
@@ -34,6 +35,10 @@ export interface CommandDef {
 export interface PluginContext {
   bot: QQBot;
   logger: Pick<Console, "log" | "info" | "warn" | "error">;
+  /** 插件专属数据目录（自动创建：data/<插件名>/），放 SQLite 文件、缓存等。 */
+  dataDir: string;
+  /** 零依赖 JSON 存储（基于 dataDir）：配置、计数、小型状态。 */
+  storage: JsonStore;
   /** 注册一个命令（重复注册会报错）。 */
   registerCommand(def: CommandDef): void;
   /** 订阅任意官方事件：SDK 未封装的事件（如 GROUP_MEMBER_ADD）走这里。 */
