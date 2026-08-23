@@ -32,8 +32,13 @@ cd w1ndys-bot-official
 npm install
 $env:QQBOT_APP_ID="你的AppID"        # PowerShell
 $env:QQBOT_APP_SECRET="你的AppSecret"
-npm run start
+
+npm run dev        # 开发：tsx 直接跑 TS 源码（热改动需重启）
+# 或
+npm run build && npm run start   # 生产：编译到 dist/ 后用 node 运行
 ```
+
+生产环境部署（Docker / systemd / Windows）见 [DEPLOY.md](./DEPLOY.md)。
 
 ## 群内配置（跑通的前提）
 

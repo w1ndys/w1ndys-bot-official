@@ -1,0 +1,12 @@
+services:
+  bot:
+    build: .
+    restart: unless-stopped
+    environment:
+      - QQBOT_APP_ID=${QQBOT_APP_ID}
+      - QQBOT_APP_SECRET=${QQBOT_APP_SECRET}
+    # 可选：限制内存
+    # deploy:
+    #   resources:
+    #     limits:
+    #       memory: 512M
