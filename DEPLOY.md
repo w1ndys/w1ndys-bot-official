@@ -25,7 +25,43 @@ docker compose logs -f      # 看到 [framework] started 即成功
 
 更新：`git pull && docker compose up -d --build`
 
-## 三、裸机部署（Linux + systemd）
+## 三、国内服务器镜像加速（Docker Hub 拉取慢）
+
+镜像源经常变动，先在服务器上探测哪个当前可用（返回 401/200 即正常）：
+
+```bash
+for m in docker.1ms.run docker.m.daocloud.io docker.xuanyuan.me dockerproxy.net; do
+  echo -n "$m: "; curl -o /dev/null -s -m 8 -w "HTTP %{http_code} %{time_total}s\n" https://$m/v2/
+done
+```
+
+**方式 A（推荐，零配置，一次性）**：手动拉取并打回原名，构建就会命中本地缓存：
+
+```bash
+docker pull docker.1ms.run/library/node:24-alpine
+docker tag docker.1ms.run/library/node:24-alpine node:24-alpine
+docker compose up -d --build
+```
+
+**方式 B（一劳永逸，本项目已内置）**：`.env` 里加一行，compose 自动用镜像源构建：
+
+```bash
+echo 'NODE_IMAGE=docker.1ms.run/library/node:24-alpine' >> .env
+docker compose up -d --build
+```
+
+（原理：Dockerfile 的 `ARG NODE_IMAGE=node:24-alpine`，默认行为不变，只在本机 .env 生效）
+
+**方式 C（全局）**：配置 `/etc/docker/daemon.json` 后 `systemctl restart docker`：
+
+```json
+{ "registry-mirrors": ["https://docker.1ms.run", "https://docker.m.daocloud.io"] }
+```
+
+> 只有第一次拉基础镜像慢（约 50MB）；之后 Docker 有缓存，普通代码更新
+> `docker compose up -d --build` 只重建不重拉，几十秒内完成。
+
+## 四、裸机部署（Linux + systemd）
 
 ```bash
 # 1. 安装 Node.js >= 20（推荐 24 LTS）
@@ -63,7 +99,7 @@ systemctl enable --now w1ndys-bot
 journalctl -u w1ndys-bot -f
 ```
 
-## 四、Windows 部署（开发机/Windows Server）
+## 五、Windows 部署（开发机/Windows Server）
 
 ```powershell
 npm ci
@@ -76,7 +112,7 @@ node dist/index.js
 进程守护可用 PM2（`pm2 start dist/index.js --name w1ndys-bot && pm2 save`）
 或注册为 Windows 服务（NSSM / WinSW）。
 
-## 五、运维要点
+## 六、运维要点
 
 - **数据持久化**：默认用 named volume `bot-data`（挂到 /app/data），数据存宿主机
   Docker 存储区（Linux 下为 `/var/lib/docker/volumes/.../_data`），重建/升级容器不丢，

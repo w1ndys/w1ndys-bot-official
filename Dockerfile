@@ -1,5 +1,9 @@
+# 基础镜像可通过 --build-arg 指定国内镜像源，加速拉取（见 DEPLOY.md「镜像加速」）：
+#   docker compose build --build-arg NODE_IMAGE=docker.1ms.run/library/node:24-alpine
+ARG NODE_IMAGE=node:24-alpine
+
 # ---- 构建阶段 ----
-FROM node:24-alpine AS build
+FROM ${NODE_IMAGE} AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -8,7 +12,7 @@ COPY src ./src
 RUN npm run build && npm prune --omit=dev
 
 # ---- 运行阶段 ----
-FROM node:24-alpine
+FROM ${NODE_IMAGE}
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app/node_modules ./node_modules

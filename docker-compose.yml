@@ -1,6 +1,11 @@
 services:
   bot:
-    build: .
+    build:
+      context: .
+      # 国内服务器拉 Docker Hub 慢时，在 .env 里设：
+      #   NODE_IMAGE=docker.1ms.run/library/node:24-alpine
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-alpine}
     restart: unless-stopped
     environment:
       - QQBOT_APP_ID=${QQBOT_APP_ID}
