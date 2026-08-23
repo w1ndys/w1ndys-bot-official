@@ -78,8 +78,10 @@ node dist/index.js
 
 ## 五、运维要点
 
-- **数据持久化**：插件数据在容器 named volume `bot-data`（挂到 /app/data），
-  重建/升级容器不丢。备份：
+- **数据持久化**：默认用 named volume `bot-data`（挂到 /app/data），数据存宿主机
+  Docker 存储区（Linux 下为 `/var/lib/docker/volumes/.../_data`），重建/升级容器不丢，
+  仅 `docker compose down -v` 会删除。想直接在项目目录看到数据文件，可改 compose
+  中的方式 B（bind mount `./data:/app/data` + `user` 覆盖）。备份：
   ```bash
   docker run --rm -v w1ndys-bot-official_bot-data:/data -v $PWD:/backup alpine \
     tar czf /backup/bot-data-backup.tar.gz -C /data .

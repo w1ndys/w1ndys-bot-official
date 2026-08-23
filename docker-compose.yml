@@ -5,9 +5,20 @@ services:
     environment:
       - QQBOT_APP_ID=${QQBOT_APP_ID}
       - QQBOT_APP_SECRET=${QQBOT_APP_SECRET}
-    # 数据持久化：插件 SQLite/JSON 落盘在这里，容器重建不丢
+    # 数据持久化方式二选一（勿同时启用）：
+
+    # 方式 A（默认，生产推荐）：named volume，Docker 托管在宿主机磁盘
+    #   - 物理位置：/var/lib/docker/volumes/w1ndys-bot-official_bot-data/_data
+    #   - 重建/重启不丢；只有 docker compose down -v 才会删除
     volumes:
       - bot-data:/app/data
+
+    # 方式 B：bind mount，数据直接落在宿主机项目目录 ./data（可直接浏览）
+    #   - 需以宿主机用户运行避免权限问题（node 用户 UID 1000 与宿主机不一致）
+    #   - Windows Docker Desktop 下性能较差，不推荐
+    # volumes:
+    #   - ./data:/app/data
+    # user: "${UID:-1000}:${GID:-1000}"
     # 可选：限制内存
     # deploy:
     #   resources:
