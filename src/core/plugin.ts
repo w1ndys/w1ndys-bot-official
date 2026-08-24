@@ -28,6 +28,13 @@ export interface CommandDef {
   usage?: string;
   /** 仅群主/管理员可用（按 author.member_role 判定）。 */
   adminOnly?: boolean;
+  /** 仅群主可用（比 adminOnly 更严格：设置后管理员也会被拒绝）。 */
+  ownerOnly?: boolean;
+  /**
+   * 归属插件名（框架注入，插件无需手动填写）。
+   * 无此字段的命令是框架内置命令（帮助/插件列表/启用插件等），不受插件开关约束。
+   */
+  plugin?: string;
   run(ctx: CommandContext): void | Promise<void>;
 }
 
@@ -43,6 +50,18 @@ export interface PluginContext {
   registerCommand(def: CommandDef): void;
   /** 订阅任意官方事件：SDK 未封装的事件（如 GROUP_MEMBER_ADD）走这里。 */
   onRawEvent(eventType: string, handler: (data: unknown) => void | Promise<void>): void;
+  /** 本插件在该群是否已启用（插件开关，默认关闭，管理员用「启用插件」打开）。 */
+  isEnabled(groupOpenid: string): boolean;
+  /**
+   * 订阅群消息（带插件开关检查）：只有本群启用该插件后才触发。
+   * 相比直接 ctx.bot.on("message")，这是推荐写法——裸订阅不受开关约束。
+   */
+  onGroupMessage(
+    handler: (
+      msg: GroupMessageFull,
+      reply: (text: string) => Promise<unknown>,
+    ) => void | Promise<void>,
+  ): void;
 }
 
 /** 插件：一个独立的功能模块。 */
@@ -50,5 +69,9 @@ export interface Plugin {
   /** 插件名（唯一，用于日志与排查）。 */
   name: string;
   version?: string;
+  /** 展示名（可选），「插件列表」里显示为 name（displayName）。 */
+  displayName?: string;
+  /** 一句话描述（可选），「插件列表」里展示。 */
+  description?: string;
   setup(ctx: PluginContext): void | Promise<void>;
 }

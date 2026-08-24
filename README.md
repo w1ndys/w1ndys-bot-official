@@ -14,6 +14,8 @@ src/
 ├── core/                 # 框架核心（一般不用动）
 │   ├── plugin.ts         # Plugin / PluginContext / CommandDef 类型
 │   ├── commands.ts       # 命令注册表：解析、权限、自动帮助
+│   ├── plugin-switch.ts  # 插件开关：插件 × 群 的启用状态（默认关闭）
+│   ├── permissions.ts    # 群内角色判定（群主/管理员）
 │   └── storage.ts        # JsonStore：零依赖 JSON 文件存储
 ├── qqbot-ext/            # 内置扩展层：SDK 未封装的官方接口
 │   ├── events.ts         # 对齐官方文档的完整事件类型
@@ -58,14 +60,14 @@ npm run build && npm run start   # 生产：编译到 dist/ 后用 node 运行
 - **简单功能**（几个命令/一个事件）：单文件插件，如 `group-manage.ts`、`welcome.ts`
 - **复杂功能**（需要持久化/多模块）：目录式插件，如 `points/`，模块职责：
 
-| 文件 | 职责 | 规则 |
-| --- | --- | --- |
-| `index.ts` | 装配入口 | 只做组装：开库 → Repository → Service → 注册命令 |
-| `commands.ts` | 命令层 | 解析参数、回复消息；业务全部委托给 Service |
-| `service.ts` | 业务层 | 规则逻辑（冷却、计算），不含 SQL、不碰消息 |
-| `repository.ts` | 数据访问层 | 所有 SQL 收口在这里，业务层不写 SQL |
-| `db.ts` | 连接与迁移 | 建表、版本化迁移（加字段 = 版本 +1 + 一个 if） |
-| `types.ts` | 类型 | 数据结构与表结构一一对应 |
+| 文件              | 职责       | 规则                                                |
+| ----------------- | ---------- | --------------------------------------------------- |
+| `index.ts`      | 装配入口   | 只做组装：开库 → Repository → Service → 注册命令 |
+| `commands.ts`   | 命令层     | 解析参数、回复消息；业务全部委托给 Service          |
+| `service.ts`    | 业务层     | 规则逻辑（冷却、计算），不含 SQL、不碰消息          |
+| `repository.ts` | 数据访问层 | 所有 SQL 收口在这里，业务层不写 SQL                 |
+| `db.ts`         | 连接与迁移 | 建表、版本化迁移（加字段 = 版本 +1 + 一个 if）      |
+| `types.ts`      | 类型       | 数据结构与表结构一一对应                            |
 
 新增插件三步：新建目录 → 在 `src/plugins/index.ts` import 并加入数组 → 重启。
 
@@ -125,9 +127,9 @@ export const 你的插件: Plugin = {
       ctx.logger.info("有人退群了:", data);
     });
 
-    // 方式三：直接订阅消息事件（适合需要看每条消息的场景）
-    ctx.bot.on("message", async (_mctx, msg) => {
-      ctx.logger.info(msg.kind, msg.content);
+    // 方式三：订阅群消息（带插件开关检查，推荐写法）
+    ctx.onGroupMessage(async (msg, reply) => {
+      ctx.logger.info(msg.author.username, msg.content);
     });
   },
 };
@@ -147,17 +149,36 @@ export const plugins: Plugin[] = [..., 你的插件];
 - 首 token 为命令名/别名，支持 `禁言 @xxx 10` 与 `禁言@xxx 10` 两种写法
 - `@` 目标取自官方 mentions（消息里真实 @ 的人），文本中的 QQ 号无法映射为 member_openid
 - `adminOnly: true` 的命令按 `author.member_role` 校验（群主/管理员），未授权自动拒绝
+- `ownerOnly: true` 的命令仅群主可用（管理员也会被拒绝），如「启用插件/禁用插件」
 - 所有回复默认走**被动回复**（自动携带 msg_id，5 分钟内有效，不受主动消息频控）
+
+## 插件开关（按群启停）
+
+所有插件**默认关闭**，需群主在群里手动启用后才生效：
+
+| 命令                  | 权限          | 说明                               |
+| --------------------- | ------------- | ---------------------------------- |
+| `插件列表`            | 所有人        | 查看本群各插件的启用状态           |
+| `启用插件 <插件名>`   | 群主          | 在本群启用（可一次多个，空格分隔） |
+| `禁用插件 <插件名>`   | 群主          | 在本群禁用                         |
+
+规则：
+
+- 状态按「插件 × 群」存储于 `data/plugin-switch/`，与插件自身数据隔离（删插件不带走开关状态）
+- 未启用插件的命令被触发时**静默忽略**（不回复、不消耗被动回复额度）
+- 「帮助」只显示本群已启用插件的命令；框架内置命令（帮助/插件列表/启用/禁用）始终可用
+- 插件注册的命令、`onRawEvent` 订阅自动受开关约束，**插件作者无需关心**
+- 直接 `ctx.bot.on("message")` 的裸订阅**不受**开关约束，请改用 `ctx.onGroupMessage`（见 echo.ts）
 
 ## 内置扩展层
 
 官方 SDK 尚未封装的平台接口已封装在 `src/qqbot-ext/`，插件直接 import 使用：
 
-| 函数 | 说明 |
-| --- | --- |
-| `muteMember` / `unmuteMember` | 禁言/解禁（机器人需群管理员） |
-| `approveJoinRequest` | 入群申请审批（通过/拒绝/拉黑） |
-| `getGroupMuteState` / `getBotGroupState` | 群禁言状态 / 机器人群内状态 |
+| 函数                                         | 说明                           |
+| -------------------------------------------- | ------------------------------ |
+| `muteMember` / `unmuteMember`            | 禁言/解禁（机器人需群管理员）  |
+| `approveJoinRequest`                       | 入群申请审批（通过/拒绝/拉黑） |
+| `getGroupMuteState` / `getBotGroupState` | 群禁言状态 / 机器人群内状态    |
 
 ## 平台限制速查
 

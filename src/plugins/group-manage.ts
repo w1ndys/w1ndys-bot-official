@@ -7,6 +7,8 @@ import { muteMember, unmuteMember } from "../qqbot-ext/group-manage.js";
 export const groupManagePlugin: Plugin = {
   name: "group-manage",
   version: "0.1.0",
+  displayName: "群管理",
+  description: "禁言/解禁指定成员（需机器人是群管理员）",
   setup(ctx) {
     ctx.registerCommand({
       name: "禁言",

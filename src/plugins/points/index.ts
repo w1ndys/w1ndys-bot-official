@@ -19,6 +19,8 @@ import { registerCommands } from "./commands.js";
 export const pointsPlugin: Plugin = {
   name: "points",
   version: "0.1.0",
+  displayName: "积分",
+  description: "签到、查积分、本群排行",
   setup(ctx) {
     const db = openDb(ctx.dataDir);
     const repo = new PointRepository(db);

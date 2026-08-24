@@ -1,6 +1,7 @@
 // 命令注册表：插件的命令统一注册到这里，框架负责解析、权限校验与自动帮助。
 
 import type { CommandDef } from "./plugin.js";
+import { isGroupAdmin } from "./permissions.js";
 import type { GroupUserFull } from "../qqbot-ext/events.js";
 
 interface Resolved {
@@ -43,8 +44,14 @@ export class CommandRegistry {
     return { def, args: tokens.slice(1), target: mentions[0] };
   }
 
-  /** 自动生成帮助文案；adminOnly 命令仅对群主/管理员展示。 */
-  help(isAdmin: boolean): string {
+  /**
+   * 自动生成帮助文案。
+   * - adminOnly 命令仅对群主/管理员展示；ownerOnly 命令仅对群主展示
+   * - 传入 enabledPlugins 时，未启用插件的命令不展示（框架内置命令不受影响）
+   */
+  help(memberRole: string | undefined, enabledPlugins?: Set<string>): string {
+    const isAdmin = isGroupAdmin(memberRole);
+    const isOwner = memberRole === "owner";
     const seen = new Set<CommandDef>();
     const lines: string[] = [];
     for (const def of this.map.values()) {
@@ -52,7 +59,13 @@ export class CommandRegistry {
         continue;
       }
       seen.add(def);
+      if (def.ownerOnly && !isOwner) {
+        continue;
+      }
       if (def.adminOnly && !isAdmin) {
+        continue;
+      }
+      if (def.plugin && enabledPlugins && !enabledPlugins.has(def.plugin)) {
         continue;
       }
       const names = [def.name, ...(def.aliases ?? [])].join("/");

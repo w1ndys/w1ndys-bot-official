@@ -7,6 +7,8 @@ import type { GroupMemberEvent } from "../qqbot-ext/events.js";
 export const welcomePlugin: Plugin = {
   name: "welcome",
   version: "0.1.0",
+  displayName: "新人欢迎",
+  description: "新成员入群时发送欢迎语",
   setup(ctx) {
     ctx.onRawEvent("GROUP_MEMBER_ADD", async (data) => {
       const d = data as GroupMemberEvent;
