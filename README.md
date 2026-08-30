@@ -13,6 +13,7 @@ src/
 ├── index.ts              # 入口：装配框架 → 加载插件 → 启动
 ├── core/                 # 框架核心（一般不用动）
 │   ├── plugin.ts         # Plugin / PluginContext / CommandDef 类型
+│   ├── plugin-host.ts    # 插件宿主：装配上下文、控制命令与事件路由
 │   ├── commands.ts       # 命令注册表：解析、权限、自动帮助
 │   ├── plugin-switch.ts  # 插件开关：插件 × 群 的启用状态（默认关闭）
 │   ├── permissions.ts    # 群内角色判定（群主/管理员）
@@ -69,7 +70,11 @@ npm run build && npm run start   # 生产：编译到 dist/ 后用 node 运行
 | `db.ts`         | 连接与迁移 | 建表、版本化迁移（加字段 = 版本 +1 + 一个 if）      |
 | `types.ts`      | 类型       | 数据结构与表结构一一对应                            |
 
-新增插件三步：新建目录 → 在 `src/plugins/index.ts` import 并加入数组 → 重启。
+新增插件三步：新建插件文件 → 在 `src/plugins/index.ts` import 并加入数组 → 重启。
+
+插件加载使用显式清单：`src/plugins/index.ts` 里的数组就是唯一加载入口，宿主按数组顺序调用
+每个插件的 `setup`。这样加载顺序、插件名称和启停范围都能直接查到；不扫描目录，也不会把
+测试文件或临时文件误当成插件。
 
 ## 数据持久化
 

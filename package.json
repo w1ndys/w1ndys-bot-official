@@ -10,14 +10,19 @@
     "dev": "tsx src/index.ts",
     "build": "tsc",
     "start": "node --disable-warning=ExperimentalWarning dist/index.js",
+    "lint": "eslint src",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@tencent-connect/qqbot-nodejs": "1.0.4"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@types/node": "^24",
+    "eslint": "^9.39.4",
+    "globals": "^16.5.0",
     "tsx": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "typescript-eslint": "^8.68.0"
   }
 }
